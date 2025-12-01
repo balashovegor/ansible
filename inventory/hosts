@@ -1,0 +1,10 @@
+[app]
+192.168.10.10
+192.168.10.29
+
+[database]
+192.168.10.9 ansible_host=192.168.10.9 pg_version=14 pg_data_dir=/var/lib/postgresql/14/main
+
+
+[web]
+192.168.10.9

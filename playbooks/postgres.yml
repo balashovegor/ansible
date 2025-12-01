@@ -1,0 +1,53 @@
+---
+- name: Install and configure PostgreSQL on Ubuntu (VM1)
+  hosts: database
+  become: yes
+
+  tasks:
+    - name: Ensure required packages are installed
+      apt:
+        name:
+          - "postgresql-{{ pg_version }}"
+          - "postgresql-client-{{ pg_version }}"
+          - "postgresql-contrib-{{ pg_version }}"
+        state: present
+        update_cache: yes
+
+    - name: Ensure PostgreSQL service is enabled and started
+      service:
+        name: "postgresql"
+        state: started
+        enabled: yes
+
+    - name: Stop PostgreSQL if using custom data directory
+      service:
+        name: postgresql
+        state: stopped
+      when: pg_data_dir != '/var/lib/postgresql/' ~ pg_version ~ '/main'
+
+    - name: Move default data directory to custom path
+      command: mv "/var/lib/postgresql/{{ pg_version }}/main" "{{ pg_data_dir }}"
+      args:
+        creates: "{{ pg_data_dir }}"
+      when: pg_data_dir != '/var/lib/postgresql/' ~ pg_version ~ '/main'
+
+    - name: Update PostgreSQL configuration for custom data directory
+      lineinfile:
+        path: "/etc/postgresql/{{ pg_version }}/main/postgresql.conf"
+        regexp: '^data_directory ='
+        line: "data_directory = '{{ pg_data_dir }}'"
+      when: pg_data_dir != '/var/lib/postgresql/' ~ pg_version ~ '/main'
+
+    - name: Ensure ownership of data directory
+      file:
+        path: "{{ pg_data_dir }}"
+        owner: postgres
+        group: postgres
+        recurse: yes
+      when: pg_data_dir != '/var/lib/postgresql/' ~ pg_version ~ '/main'
+
+    - name: Start PostgreSQL to apply changes
+      service:
+        name: postgresql
+        state: started
+      when: pg_data_dir != '/var/lib/postgresql/' ~ pg_version ~ '/main'
